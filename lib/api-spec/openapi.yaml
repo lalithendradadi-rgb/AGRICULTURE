@@ -10,6 +10,16 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: farms
+    description: Farm profile operations
+  - name: dashboard
+    description: Dashboard summaries
+  - name: advisories
+    description: AI crop advisory operations
+  - name: diagnosis
+    description: Crop health image diagnosis
+  - name: assistant
+    description: Agronomy assistant chat
 paths:
   /healthz:
     get:
@@ -24,7 +34,134 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [dashboard]
+      summary: Get dashboard overview
+      responses:
+        "200":
+          description: Dashboard overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+  /farms:
+    get:
+      operationId: listFarms
+      tags: [farms]
+      summary: List farm profiles
+      responses:
+        "200":
+          description: Farm profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Farm"
+    post:
+      operationId: createFarm
+      tags: [farms]
+      summary: Create a farm profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FarmInput"
+      responses:
+        "201":
+          description: Created farm profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Farm"
+  /farms/{id}:
+    delete:
+      operationId: deleteFarm
+      tags: [farms]
+      summary: Delete a farm profile
+      parameters:
+        - $ref: "#/components/parameters/FarmId"
+      responses:
+        "204":
+          description: Farm deleted
+  /advisories:
+    get:
+      operationId: listAdvisories
+      tags: [advisories]
+      summary: List recent advisories
+      responses:
+        "200":
+          description: Recent advisory history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Advisory"
+    post:
+      operationId: generateAdvisory
+      tags: [advisories]
+      summary: Generate a crop advisory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdvisoryInput"
+      responses:
+        "201":
+          description: Generated crop advisory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Advisory"
+  /diagnosis:
+    post:
+      operationId: diagnoseCrop
+      tags: [diagnosis]
+      summary: Diagnose crop health from an image
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiagnosisInput"
+      responses:
+        "200":
+          description: Crop diagnosis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Diagnosis"
+  /assistant/messages:
+    post:
+      operationId: sendAssistantMessage
+      tags: [assistant]
+      summary: Ask the agronomy assistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistantMessageInput"
+      responses:
+        "200":
+          description: Assistant response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistantMessage"
 components:
+  parameters:
+    FarmId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
   schemas:
     HealthStatus:
       type: object
@@ -33,4 +170,134 @@ components:
           type: string
       required:
         - status
+    Farm:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        sizeAcres: { type: number }
+        soilType: { type: string }
+        irrigationType: { type: string }
+        crop: { type: string }
+        healthScore: { type: number }
+        location: { type: string }
+        createdAt: { type: string }
+      required: [id, name, sizeAcres, soilType, irrigationType, crop, healthScore, location, createdAt]
+    FarmInput:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        sizeAcres: { type: number, minimum: 0.1 }
+        soilType: { type: string, minLength: 1 }
+        irrigationType: { type: string, minLength: 1 }
+        crop: { type: string, minLength: 1 }
+        location: { type: string, minLength: 1 }
+      required: [name, sizeAcres, soilType, irrigationType, crop, location]
+    Dashboard:
+      type: object
+      properties:
+        farmsCount: { type: number }
+        totalAcres: { type: number }
+        averageHealth: { type: number }
+        activeAlerts: { type: number }
+        nextAction:
+          type: object
+          properties:
+            title: { type: string }
+            detail: { type: string }
+            dueInDays: { type: number }
+          required: [title, detail, dueInDays]
+        healthTrend:
+          type: array
+          items:
+            type: object
+            properties:
+              label: { type: string }
+              score: { type: number }
+            required: [label, score]
+      required: [farmsCount, totalAcres, averageHealth, activeAlerts, nextAction, healthTrend]
+    AdvisoryInput:
+      type: object
+      properties:
+        farmId: { type: string }
+        cropName: { type: string, minLength: 1 }
+        growthStage: { type: string, minLength: 1 }
+        soilPh: { type: number }
+        nitrogenLevel: { type: number }
+        phosphorusLevel: { type: number }
+        potassiumLevel: { type: number }
+        symptoms: { type: string }
+      required: [farmId, cropName, growthStage, soilPh, nitrogenLevel, phosphorusLevel, potassiumLevel]
+    Advisory:
+      type: object
+      properties:
+        id: { type: string }
+        farmId: { type: string }
+        cropName: { type: string }
+        createdAt: { type: string }
+        healthScore: { type: number }
+        primaryDiagnosis: { type: string }
+        riskLevel: { type: string, enum: [LOW, MEDIUM, HIGH, CRITICAL] }
+        fertilizerSchedule:
+          type: array
+          items:
+            type: object
+            properties:
+              daysFromNow: { type: number }
+              fertilizerName: { type: string }
+              dosagePerAcre: { type: string }
+              applicationMethod: { type: string }
+            required: [daysFromNow, fertilizerName, dosagePerAcre, applicationMethod]
+        irrigationPlan:
+          type: object
+          properties:
+            waterVolumeLitersPerAcre: { type: number }
+            frequencyDays: { type: number }
+            notes: { type: string }
+          required: [waterVolumeLitersPerAcre, frequencyDays, notes]
+        actionSummary:
+          type: array
+          items: { type: string }
+      required: [id, farmId, cropName, createdAt, healthScore, primaryDiagnosis, riskLevel, fertilizerSchedule, irrigationPlan, actionSummary]
+    DiagnosisInput:
+      type: object
+      properties:
+        imageData: { type: string, minLength: 1 }
+        cropName: { type: string, minLength: 1 }
+        context: { type: string }
+      required: [imageData, cropName]
+    Diagnosis:
+      type: object
+      properties:
+        cropName: { type: string }
+        condition: { type: string }
+        confidence: { type: number }
+        severity: { type: string, enum: [LOW, MEDIUM, HIGH] }
+        explanation: { type: string }
+        actions:
+          type: array
+          items: { type: string }
+        prevention:
+          type: array
+          items: { type: string }
+      required: [cropName, condition, confidence, severity, explanation, actions, prevention]
+    AssistantMessageInput:
+      type: object
+      properties:
+        message: { type: string, minLength: 1 }
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              role: { type: string, enum: [user, assistant] }
+              content: { type: string }
+            required: [role, content]
+      required: [message]
+    AssistantMessage:
+      type: object
+      properties:
+        role: { type: string, enum: [assistant] }
+        content: { type: string }
+      required: [role, content]
 

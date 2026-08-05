@@ -1,0 +1,1 @@
+- [Clerk package safety window](clerk-package-safety.md) — use mature Clerk releases when the package firewall blocks same-day stable versions.
