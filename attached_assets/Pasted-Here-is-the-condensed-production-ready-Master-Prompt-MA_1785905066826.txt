@@ -1,0 +1,172 @@
+Here is the condensed, production-ready Master Prompt:
+
+---
+
+# MASTER PROMPT: AGRIWISE AI CROP ADVISORY ASSISTANT
+
+You are an expert Full-Stack AI Engineer. Build a complete, production-ready web application named **"AgriWise: AI Crop Advisory Assistant"**. Do not leave placeholders or TODOs.
+
+---
+
+### 1. Core Stack
+
+* **Frontend:** React.js (Vite, Functional Components), Tailwind CSS, Lucide Icons, Recharts, `jspdf`.
+* **Backend:** Node.js + Express.js.
+* **Database & Auth:** Supabase (PostgreSQL, Supabase Auth, Row Level Security).
+* **AI Engine:** `@google/genai` SDK (`gemini-2.5-flash` for vision, `gemini-2.5-pro` for advisory logic).
+* **Validation:** Zod.
+
+---
+
+### 2. App Architecture & Routes
+
+* `/` - Landing Page
+* `/auth` - Login / Signup (Supabase Auth)
+* `/dashboard` - Farms, active alerts, recent advisories
+* `/farms` - CRUD for farm profiles (soil, size, location)
+* `/advisory/new` - Multi-step advisory request form
+* `/diagnose` - Multimodal image upload for crop pathology
+* `/assistant` - Real-time agronomy AI chat
+
+---
+
+### 3. Database Schema (PostgreSQL / Supabase)
+
+```sql
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+CREATE TABLE public.profiles (
+    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    full_name TEXT NOT NULL,
+    region TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE public.farms (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    size_acres NUMERIC(8, 2) NOT NULL,
+    soil_type TEXT NOT NULL,
+    irrigation_type TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE public.advisories (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    farm_id UUID NOT NULL REFERENCES public.farms(id) ON DELETE CASCADE,
+    crop_name TEXT NOT NULL,
+    advisory_response JSONB NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.farms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.advisories ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Own profiles access" ON public.profiles FOR ALL USING (auth.uid() = id);
+CREATE POLICY "Own farms access" ON public.farms FOR ALL USING (auth.uid() = user_id);
+CREATE POLICY "Own advisories access" ON public.advisories FOR ALL USING (auth.uid() = user_id);
+
+```
+
+---
+
+### 4. Gemini SDK Setup & API Configuration
+
+```javascript
+// server/config/gemini.js
+import { GoogleGenAI, Type } from '@google/genai';
+
+export const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+
+export const advisorySchema = {
+  type: Type.OBJECT,
+  properties: {
+    healthScore: { type: Type.NUMBER },
+    primaryDiagnosis: { type: Type.STRING },
+    riskLevel: { type: Type.STRING, enum: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] },
+    fertilizerSchedule: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          daysFromNow: { type: Type.NUMBER },
+          fertilizerName: { type: Type.STRING },
+          dosagePerAcre: { type: Type.STRING },
+          applicationMethod: { type: Type.STRING }
+        },
+        required: ['daysFromNow', 'fertilizerName', 'dosagePerAcre']
+      }
+    },
+    irrigationPlan: {
+      type: Type.OBJECT,
+      properties: {
+        waterVolumeLitersPerAcre: { type: Type.NUMBER },
+        frequencyDays: { type: Type.NUMBER },
+        notes: { type: Type.STRING }
+      },
+      required: ['waterVolumeLitersPerAcre', 'frequencyDays']
+    },
+    actionSummary: { type: Type.ARRAY, items: { type: Type.STRING } }
+  },
+  required: ['healthScore', 'primaryDiagnosis', 'riskLevel', 'fertilizerSchedule', 'irrigationPlan', 'actionSummary']
+};
+
+```
+
+---
+
+### 5. Essential Server Endpoint (`/api/v1/advisory/generate`)
+
+```javascript
+// server/controllers/advisoryController.js
+import { ai, advisorySchema } from '../config/gemini.js';
+
+export const generateAdvisory = async (req, res) => {
+  try {
+    const { cropName, growthStage, soilPh, nitrogenLevel, phosphorusLevel, potassiumLevel } = req.body;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-pro',
+      contents: `Analyze crop data: Crop: ${cropName}, Stage: ${growthStage}, Soil pH: ${soilPh}, NPK: ${nitrogenLevel}-${phosphorusLevel}-${potassiumLevel}. Return actionable advisory.`,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: advisorySchema,
+        systemInstruction: 'You are an expert Agronomist. Return precise JSON matching the schema.'
+      }
+    });
+
+    const result = JSON.parse(response.text);
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+```
+
+---
+
+### 6. Environment Variables
+
+```env
+# Client (.env)
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
+VITE_API_BASE_URL=http://localhost:5000/api/v1
+
+# Server (.env)
+PORT=5000
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=your-service-key
+GEMINI_API_KEY=your-gemini-api-key
+
+```
+
+---
+
+### 7. Final Instruction
+
+Execute implementation of **AgriWise** step-by-step. Build full component files, hook up API routes using `@google/genai`, validate inputs with Zod, and ensure Supabase RLS policies are applied. Begin now.
